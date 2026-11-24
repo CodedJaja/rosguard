@@ -1,5 +1,5 @@
 """Optional LLM layer: ranks findings and flags risks static rules miss. Stdlib only; needs ANTHROPIC_API_KEY."""
-import json, os, urllib.request
+import json, os, urllib.error, urllib.request
 
 SYSTEM = ("You are a senior robotics safety reviewer for ROS 2 code. Given static-analysis findings and a diff: "
           "(1) in <=120 words say which finding matters most and how it could cause unsafe physical behavior; "
@@ -19,5 +19,8 @@ def review(findings, diff_text, model=None):
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return "".join(b.get("text", "") for b in json.load(r)["content"])
+    except urllib.error.HTTPError as e:  # the API's reply body says why (credit, model name, bad request)
+        detail = e.read().decode("utf-8", "replace")[:300]
+        return f"_(AI summary unavailable: HTTP {e.code}: {detail})_"
     except Exception as e:  # a down LLM must never fail the review
         return f"_(AI summary unavailable: {e})_"
